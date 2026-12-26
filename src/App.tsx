@@ -96,6 +96,10 @@ function loadInventory(): Inventory {
 
 const baseName = (file: string) => file.replace(/\.[^.]+$/, '')
 
+// crypto.randomUUID only exists in secure contexts, and the LAN deploy is plain HTTP
+let keySeq = 0
+const nextKey = () => `item-${++keySeq}`
+
 const THEME_ICONS: Record<Theme, typeof SunIcon> = { light: SunIcon, dark: MoonIcon, system: MonitorIcon }
 
 function ThemeMenu() {
@@ -202,7 +206,7 @@ export default function App() {
         const url = URL.createObjectURL(blob)
         const img = await loadImage(url)
         added.push({
-          key: crypto.randomUUID(),
+          key: nextKey(),
           name: file.name,
           url,
           img,
@@ -292,7 +296,7 @@ export default function App() {
       const url = URL.createObjectURL(blob)
       const img = await loadImage(url)
       const item: WorkItem = {
-        key: crypto.randomUUID(),
+        key: nextKey(),
         name: trial.imageName,
         url,
         img,
