@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { ConfirmOptions } from '../lib/confirm.ts'
 import type { Inventory } from '../lib/palette.ts'
 import type { Lang, MessageKey } from './messages.ts'
 
@@ -12,8 +13,8 @@ export interface I18n {
   locale: string
   colorName: (index: number) => string
   colorSymbol: (index: number) => string
-  /** Asks before saving/printing a mosaic that needs more plates than available. */
-  confirmShortage: (counts: number[], inventory: Inventory, action: 'save' | 'print') => boolean
+  /** Dialog asking before saving/printing a mosaic that needs more plates than available; null when it fits. */
+  shortageDialog: (counts: number[], inventory: Inventory, action: 'save' | 'print') => ConfirmOptions | null
 }
 
 export const I18nContext = createContext<I18n | null>(null)

@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { cn } from '@/lib/utils'
 import { drawMosaic } from '../lib/browser.ts'
 
 interface Props {
@@ -20,5 +21,5 @@ export const MosaicCanvas = forwardRef<HTMLCanvasElement | null, Props>(function
     if (canvas.current) drawMosaic(canvas.current, indices, cell, studs)
   }, [indices, cell, studs])
 
-  return <canvas ref={canvas} className={className} onClick={onClick} />
+  return <canvas ref={canvas} className={cn('mosaic-canvas', className)} onClick={onClick} />
 })

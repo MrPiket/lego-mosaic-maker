@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronLeftIcon, ChevronRightIcon, PrinterIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Slider } from '@/components/ui/slider'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useConfirm } from '@/lib/confirm.ts'
 import { useI18n } from '../i18n/context.ts'
 import { GRID, PALETTE, SECTION, SECTIONS_PER_SIDE, type Inventory } from '../lib/palette.ts'
 import { PartsList } from './PartsList.tsx'
+import { Swatch } from './Swatch.tsx'
 
 interface Props {
   title: string
@@ -156,7 +166,7 @@ function PlateMap({ step, indices, rowsPerStep }: { step: Step; indices: Uint8Ar
     ctx.lineWidth = 2
     ctx.strokeRect(step.col0 * cell, step.row0 * cell, SECTION * cell, (step.row1 - step.row0) * cell)
   }, [step, indices, rowsPerStep])
-  return <canvas ref={ref} className="plate-map" />
+  return <canvas ref={ref} className="size-36 rounded-md ring-1 ring-black/10" />
 }
 
 function StepCard({ step, total, indices, rowsPerStep }: { step: Step; total: number; indices: Uint8Array; rowsPerStep: number }) {
@@ -166,32 +176,36 @@ function StepCard({ step, total, indices, rowsPerStep }: { step: Step; total: nu
       ? t('instructions.row', { row: step.row0 + 1 })
       : t('instructions.rows', { from: step.row0 + 1, to: step.row1 })
   return (
-    <section className="step-card">
-      <header>
-        <h3>
-          {t('instructions.step', { number: step.number })} <small>{t('instructions.of', { total })}</small>
-        </h3>
-        <p>{t('instructions.stepMeta', { section: step.section + 1, rows, from: step.col0 + 1, to: step.col0 + SECTION })}</p>
-      </header>
-      <div className="step-body">
-        <StepGrid step={step} indices={indices} />
-        <aside>
+    <Card className="print-page">
+      <CardHeader>
+        <CardTitle className="flex items-baseline gap-2 text-xl font-semibold">
+          {t('instructions.step', { number: step.number })}
+          <span className="text-sm font-normal text-muted-foreground">{t('instructions.of', { total })}</span>
+        </CardTitle>
+        <CardDescription>
+          {t('instructions.stepMeta', { section: step.section + 1, rows, from: step.col0 + 1, to: step.col0 + SECTION })}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-start gap-6">
+        <div className="min-w-[280px] flex-1 rounded-lg bg-white p-2 ring-1 ring-black/5">
+          <StepGrid step={step} indices={indices} />
+        </div>
+        <aside className="flex w-36 flex-col gap-4">
           <PlateMap step={step} indices={indices} rowsPerStep={rowsPerStep} />
-          <ul className="step-parts">
+          <ul className="flex flex-col gap-2">
             {PALETTE.map((c, i) =>
               step.counts[i] ? (
-                <li key={c.id}>
-                  <span className="swatch" style={{ background: c.hex, color: c.ink }}>
-                    {colorSymbol(i)}
-                  </span>
-                  {step.counts[i]} × {colorName(i)}
+                <li key={c.id} className="flex items-center gap-2 text-sm">
+                  <Swatch index={i} symbol={colorSymbol(i)} />
+                  <span className="font-semibold tabular-nums">{step.counts[i]}</span>
+                  <span className="text-muted-foreground">× {colorName(i)}</span>
                 </li>
               ) : null,
             )}
           </ul>
         </aside>
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -232,7 +246,8 @@ function Overview({ indices }: { indices: Uint8Array }) {
 }
 
 export function Instructions({ title, indices, inventory }: Props) {
-  const { t, confirmShortage } = useI18n()
+  const { t, shortageDialog } = useI18n()
+  const confirm = useConfirm()
   const [rowsPerStep, setRowsPerStep] = useState(4)
   const [mode, setMode] = useState<'step' | 'all'>('step')
   const [current, setCurrent] = useState(0)
@@ -251,77 +266,101 @@ export function Instructions({ title, indices, inventory }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [mode, steps.length])
 
-  const print = () => {
-    if (!confirmShortage(counts, inventory, 'print')) return
+  const print = async () => {
+    const dialog = shortageDialog(counts, inventory, 'print')
+    if (dialog && !(await confirm(dialog))) return
     setMode('all')
     // Let React render every step before the print dialog snapshots the page.
     setTimeout(() => window.print(), 300)
   }
 
+  const changeRows = (next: number) => {
+    // Stay on the same part of the plate when the granularity changes.
+    setCurrent(Math.floor((step.section * SECTION + (step.row0 % SECTION)) / next))
+    setRowsPerStep(next)
+  }
+
   return (
-    <div className="instructions">
-      <div className="toolbar no-print">
-        <div className="segmented">
-          <button className={mode === 'step' ? 'active' : ''} onClick={() => setMode('step')}>
-            {t('instructions.stepByStep')}
-          </button>
-          <button className={mode === 'all' ? 'active' : ''} onClick={() => setMode('all')}>
-            {t('instructions.allPages')}
-          </button>
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <div className="no-print flex flex-wrap items-center gap-3">
+        <Tabs value={mode} onValueChange={(v) => setMode(v as 'step' | 'all')}>
+          <TabsList>
+            <TabsTrigger value="step">{t('instructions.stepByStep')}</TabsTrigger>
+            <TabsTrigger value="all">{t('instructions.allPages')}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="rows-per-step" className="text-muted-foreground">
+            {t('instructions.rowsPerStep')}
+          </Label>
+          <Select value={String(rowsPerStep)} onValueChange={(v) => changeRows(Number(v))}>
+            <SelectTrigger id="rows-per-step" size="sm" className="w-16">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ROW_OPTIONS.map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {n}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <label className="inline">
-          {t('instructions.rowsPerStep')}
-          <select
-            value={rowsPerStep}
-            onChange={(e) => {
-              const next = Number(e.target.value)
-              // Stay on the same part of the plate when the granularity changes.
-              setCurrent(Math.floor((step.section * SECTION + (step.row0 % SECTION)) / next))
-              setRowsPerStep(next)
-            }}
-          >
-            {ROW_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className="primary" onClick={print}>
+        <Button className="ml-auto" onClick={print}>
+          <PrinterIcon />
           {t('instructions.print')}
-        </button>
+        </Button>
       </div>
 
       {mode === 'step' ? (
         <>
-          <div className="stepper no-print">
-            <button onClick={() => setCurrent(Math.max(0, current - 1))} disabled={current === 0}>
-              {t('instructions.prev')}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={steps.length - 1}
-              value={Math.min(current, steps.length - 1)}
-              onChange={(e) => setCurrent(Number(e.target.value))}
-            />
-            <button onClick={() => setCurrent(Math.min(steps.length - 1, current + 1))} disabled={current >= steps.length - 1}>
-              {t('instructions.next')}
-            </button>
-          </div>
+          <Card size="sm" className="no-print">
+            <CardContent className="flex items-center gap-3">
+              <Button variant="outline" size="sm" onClick={() => setCurrent(Math.max(0, current - 1))} disabled={current === 0}>
+                <ChevronLeftIcon />
+                {t('instructions.prev')}
+              </Button>
+              <Slider
+                aria-label={t('instructions.step', { number: current + 1 })}
+                min={0}
+                max={steps.length - 1}
+                step={1}
+                value={[Math.min(current, steps.length - 1)]}
+                onValueChange={([v]) => setCurrent(v)}
+              />
+              <Badge variant="secondary" className="tabular-nums">
+                {step.number}/{steps.length}
+              </Badge>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrent(Math.min(steps.length - 1, current + 1))}
+                disabled={current >= steps.length - 1}
+              >
+                {t('instructions.next')}
+                <ChevronRightIcon />
+              </Button>
+            </CardContent>
+          </Card>
           <StepCard step={step} total={steps.length} indices={indices} rowsPerStep={rowsPerStep} />
-          <p className="hint no-print">{t('instructions.keysHint')}</p>
+          <p className="no-print text-center text-xs text-muted-foreground">{t('instructions.keysHint')}</p>
         </>
       ) : (
-        <div className="print-area">
-          <section className="cover">
-            <h2>{title}</h2>
-            <p>{t('instructions.cover', { steps: steps.length })}</p>
-            <div className="cover-body">
-              <Overview indices={indices} />
-              <PartsList counts={counts} />
-            </div>
-          </section>
+        <div className="flex flex-col gap-5">
+          <Card className="print-page">
+            <CardHeader>
+              <CardTitle className="text-2xl font-semibold">{title}</CardTitle>
+              <CardDescription>{t('instructions.cover', { steps: steps.length })}</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-start gap-6">
+              <div className="min-w-[280px] flex-[2] rounded-lg bg-white p-2 ring-1 ring-black/5">
+                <Overview indices={indices} />
+              </div>
+              <div className="min-w-[220px] flex-1">
+                <PartsList counts={counts} />
+              </div>
+            </CardContent>
+          </Card>
           {steps.map((s) => (
             <StepCard key={s.number} step={s} total={steps.length} indices={indices} rowsPerStep={rowsPerStep} />
           ))}

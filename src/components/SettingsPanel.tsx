@@ -1,8 +1,18 @@
+import type { ReactNode } from 'react'
+import { InfoIcon, Loader2Icon, RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
+import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useI18n } from '../i18n/context.ts'
 import type { MessageKey } from '../i18n/messages.ts'
 import { DEFAULT_SETTINGS, type MosaicSettings, type YellowMode } from '../lib/mosaic.ts'
 import { PALETTE } from '../lib/palette.ts'
 import { DITHER_METHODS, type DitherMethod } from '../lib/quantize.ts'
+import { Swatch } from './Swatch.tsx'
 
 export type MaskState = 'pending' | 'ready' | 'error'
 
@@ -16,96 +26,148 @@ type NumericKey = {
   [K in keyof MosaicSettings]: MosaicSettings[K] extends number ? K : never
 }[keyof MosaicSettings]
 
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+function Hint({ text }: { text: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <InfoIcon className="size-3.5 text-muted-foreground" aria-label={text} />
+      </TooltipTrigger>
+      <TooltipContent className="max-w-56">{text}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function SettingsPanel({ settings, maskState, onChange }: Props) {
   const { t, colorName } = useI18n()
   const set = <K extends keyof MosaicSettings>(key: K, value: MosaicSettings[K]) => onChange({ ...settings, [key]: value })
 
   const slider = (key: NumericKey, label: MessageKey, min: number, max: number, step: number, hint?: MessageKey) => (
-    <label className="field" title={hint && t(hint)}>
-      <span>
-        {t(label)} <output>{Number(settings[key].toFixed(2))}</output>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={settings[key]}
-        onChange={(e) => set(key, Number(e.target.value))}
-        onDoubleClick={() => set(key, DEFAULT_SETTINGS[key])}
-      />
-    </label>
+    <div className="flex flex-col gap-2.5" onDoubleClick={() => set(key, DEFAULT_SETTINGS[key])}>
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor={`s-${key}`}>{t(label)}</Label>
+        {hint && <Hint text={t(hint)} />}
+        <output className="ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-xs tabular-nums">
+          {Number(settings[key].toFixed(2))}
+        </output>
+      </div>
+      <Slider id={`s-${key}`} min={min} max={max} step={step} value={[settings[key]]} onValueChange={([v]) => set(key, v)} />
+    </div>
+  )
+
+  const toggle = (key: 'autoLevels' | 'serpentine', label: MessageKey) => (
+    <div className="flex items-center justify-between gap-2">
+      <Label htmlFor={`s-${key}`}>{t(label)}</Label>
+      <Switch id={`s-${key}`} checked={settings[key]} onCheckedChange={(v) => set(key, v)} />
+    </div>
   )
 
   return (
-    <div className="settings">
-      <h3>{t('settings.background')}</h3>
-      <label className="field">
-        <span>{t('settings.backgroundColor')}</span>
-        <select value={settings.background} onChange={(e) => set('background', e.target.value as MosaicSettings['background'])}>
-          {PALETTE.map((c, i) => (
-            <option key={c.id} value={c.id}>
-              {colorName(i)}
-            </option>
-          ))}
-          <option value="none">{t('settings.backgroundKeep')}</option>
-        </select>
-      </label>
-      {settings.background !== 'none' && (
-        <>
-          {slider('maskThreshold', 'settings.maskThreshold', 0.2, 0.8, 0.01, 'settings.maskThresholdHint')}
-          {maskState === 'pending' && <p className="hint">{t('settings.maskPending')}</p>}
-          {maskState === 'error' && <p className="error">{t('settings.maskError')}</p>}
-        </>
-      )}
+    <div className="flex flex-col gap-5">
+      <Section title={t('settings.background')}>
+        <div className="flex flex-col gap-2">
+          <Label>{t('settings.backgroundColor')}</Label>
+          <Select value={settings.background} onValueChange={(v) => set('background', v as MosaicSettings['background'])}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PALETTE.map((c, i) => (
+                <SelectItem key={c.id} value={c.id}>
+                  <Swatch index={i} className="size-4 rounded-sm" />
+                  {colorName(i)}
+                </SelectItem>
+              ))}
+              <SelectItem value="none">{t('settings.backgroundKeep')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {settings.background !== 'none' && (
+          <>
+            {slider('maskThreshold', 'settings.maskThreshold', 0.2, 0.8, 0.01, 'settings.maskThresholdHint')}
+            {maskState === 'pending' && (
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2Icon className="size-3.5 animate-spin" />
+                {t('settings.maskPending')}
+              </p>
+            )}
+            {maskState === 'error' && (
+              <p className="flex items-center gap-2 text-xs text-destructive">
+                <TriangleAlertIcon className="size-3.5" />
+                {t('settings.maskError')}
+              </p>
+            )}
+          </>
+        )}
+      </Section>
 
-      <h3>{t('settings.tone')}</h3>
-      <label className="check">
-        <input type="checkbox" checked={settings.autoLevels} onChange={(e) => set('autoLevels', e.target.checked)} />
-        {t('settings.autoLevels')}
-      </label>
-      {slider('brightness', 'settings.brightness', -50, 50, 1)}
-      {slider('contrast', 'settings.contrast', -50, 50, 1)}
-      {slider('gamma', 'settings.gamma', 0.5, 2, 0.01, 'settings.gammaHint')}
-      {slider('localContrast', 'settings.localContrast', 0, 1.5, 0.01, 'settings.localContrastHint')}
-      {slider('sharpen', 'settings.sharpen', 0, 2, 0.01, 'settings.sharpenHint')}
+      <Separator />
+      <Section title={t('settings.tone')}>
+        {toggle('autoLevels', 'settings.autoLevels')}
+        {slider('brightness', 'settings.brightness', -50, 50, 1)}
+        {slider('contrast', 'settings.contrast', -50, 50, 1)}
+        {slider('gamma', 'settings.gamma', 0.5, 2, 0.01, 'settings.gammaHint')}
+        {slider('localContrast', 'settings.localContrast', 0, 1.5, 0.01, 'settings.localContrastHint')}
+        {slider('sharpen', 'settings.sharpen', 0, 2, 0.01, 'settings.sharpenHint')}
+      </Section>
 
-      <h3>{t('settings.dither')}</h3>
-      <label className="field">
-        <span>{t('settings.ditherMethod')}</span>
-        <select value={settings.dither} onChange={(e) => set('dither', e.target.value as DitherMethod)}>
-          {DITHER_METHODS.map((method) => (
-            <option key={method} value={method}>
-              {t(`dither.${method}`)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {settings.dither !== 'none' && slider('ditherStrength', 'settings.ditherStrength', 0, 1, 0.01)}
-      {settings.dither !== 'none' && settings.dither !== 'bayer' && (
-        <label className="check">
-          <input type="checkbox" checked={settings.serpentine} onChange={(e) => set('serpentine', e.target.checked)} />
-          {t('settings.serpentine')}
-        </label>
-      )}
-      {slider('cleanup', 'settings.cleanup', 0, 2, 1, 'settings.cleanupHint')}
+      <Separator />
+      <Section title={t('settings.dither')}>
+        <div className="flex flex-col gap-2">
+          <Label>{t('settings.ditherMethod')}</Label>
+          <Select value={settings.dither} onValueChange={(v) => set('dither', v as DitherMethod)}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {DITHER_METHODS.map((method) => (
+                <SelectItem key={method} value={method}>
+                  {t(`dither.${method}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {settings.dither !== 'none' && slider('ditherStrength', 'settings.ditherStrength', 0, 1, 0.01)}
+        {settings.dither !== 'none' && settings.dither !== 'bayer' && toggle('serpentine', 'settings.serpentine')}
+        {slider('cleanup', 'settings.cleanup', 0, 2, 1, 'settings.cleanupHint')}
+      </Section>
 
-      <h3>{t('settings.yellow')}</h3>
-      <label className="field">
-        <span>{t('settings.yellowUse')}</span>
-        <select value={settings.yellowMode} onChange={(e) => set('yellowMode', e.target.value as YellowMode)}>
-          <option value="tone">{t('settings.yellowTone')}</option>
-          <option value="color">{t('settings.yellowColor')}</option>
-          <option value="off">{t('settings.yellowOff')}</option>
-        </select>
-      </label>
-      {settings.yellowMode === 'tone' && slider('yellowAmount', 'settings.yellowAmount', 0, 1, 0.01)}
-      {settings.yellowMode === 'color' && slider('saturation', 'settings.saturation', 0, 3, 0.01)}
+      <Separator />
+      <Section title={t('settings.yellow')}>
+        <div className="flex flex-col gap-2">
+          <Label>{t('settings.yellowUse')}</Label>
+          <Select value={settings.yellowMode} onValueChange={(v) => set('yellowMode', v as YellowMode)}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="tone">{t('settings.yellowTone')}</SelectItem>
+              <SelectItem value="color">{t('settings.yellowColor')}</SelectItem>
+              <SelectItem value="off">{t('settings.yellowOff')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {settings.yellowMode === 'tone' && slider('yellowAmount', 'settings.yellowAmount', 0, 1, 0.01)}
+        {settings.yellowMode === 'color' && slider('saturation', 'settings.saturation', 0, 3, 0.01)}
+      </Section>
 
-      <button className="link" onClick={() => onChange(DEFAULT_SETTINGS)}>
-        {t('settings.reset')}
-      </button>
-      <p className="hint">{t('settings.resetHint')}</p>
+      <Separator />
+      <div className="flex flex-col gap-1.5">
+        <Button variant="outline" onClick={() => onChange(DEFAULT_SETTINGS)}>
+          <RotateCcwIcon />
+          {t('settings.reset')}
+        </Button>
+        <p className="text-center text-xs text-muted-foreground">{t('settings.resetHint')}</p>
+      </div>
     </div>
   )
 }

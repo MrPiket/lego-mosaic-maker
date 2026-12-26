@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { ZoomInIcon, ZoomOutIcon } from 'lucide-react'
+import { Slider } from '@/components/ui/slider'
 import { useI18n } from '../i18n/context.ts'
 import { clampCrop, cropRect, type Crop } from '../lib/browser.ts'
 
@@ -75,39 +77,44 @@ export function CropEditor({ img, crop, onChange }: Props) {
   }, [])
 
   return (
-    <div className="crop-editor">
-      <canvas
-        ref={canvas}
-        style={{ width: cw, height: ch }}
-        className="crop-canvas"
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId)
-          drag.current = { x: e.clientX, y: e.clientY, crop }
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current
-          if (!d) return
-          update({
-            ...d.crop,
-            cx: d.crop.cx + (e.clientX - d.x) / cw,
-            cy: d.crop.cy + (e.clientY - d.y) / ch,
-          })
-        }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
-      />
-      <label className="field">
-        <span>{t('crop.zoom')}</span>
-        <input
-          type="range"
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-center rounded-lg bg-muted/60 p-2">
+        <canvas
+          ref={canvas}
+          style={{ width: cw, aspectRatio: `${cw} / ${ch}` }}
+          className="crop-canvas h-auto max-w-full rounded-md"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            drag.current = { x: e.clientX, y: e.clientY, crop }
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current
+            if (!d) return
+            // The canvas may be shrunk by CSS on narrow screens.
+            const box = e.currentTarget.getBoundingClientRect()
+            update({
+              ...d.crop,
+              cx: d.crop.cx + (e.clientX - d.x) / box.width,
+              cy: d.crop.cy + (e.clientY - d.y) / box.height,
+            })
+          }}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+        />
+      </div>
+      <div className="flex items-center gap-3">
+        <ZoomOutIcon className="size-4 text-muted-foreground" aria-hidden />
+        <Slider
+          aria-label={t('crop.zoom')}
           min={1}
           max={8}
           step={0.01}
-          value={crop.zoom}
-          onChange={(e) => update({ ...crop, zoom: Number(e.target.value) })}
+          value={[crop.zoom]}
+          onValueChange={([zoom]) => update({ ...crop, zoom })}
         />
-      </label>
-      <p className="hint">{t('crop.hint')}</p>
+        <ZoomInIcon className="size-4 text-muted-foreground" aria-hidden />
+      </div>
+      <p className="text-xs text-muted-foreground">{t('crop.hint')}</p>
     </div>
   )
 }

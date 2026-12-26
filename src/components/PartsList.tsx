@@ -1,5 +1,9 @@
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 import { useI18n } from '../i18n/context.ts'
 import { PALETTE, type Inventory } from '../lib/palette.ts'
+import { Swatch } from './Swatch.tsx'
 
 interface Props {
   counts: number[]
@@ -11,33 +15,36 @@ interface Props {
 export function PartsList({ counts, inventory, onInventoryChange }: Props) {
   const { t, colorName, colorSymbol } = useI18n()
   return (
-    <table className="parts">
-      <thead>
-        <tr>
-          <th>{t('parts.color')}</th>
-          <th>{t('parts.used')}</th>
-          {inventory && <th>{t('parts.available')}</th>}
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t('parts.color')}</TableHead>
+          <TableHead className="text-right">{t('parts.used')}</TableHead>
+          {inventory && <TableHead className="text-right">{t('parts.available')}</TableHead>}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {PALETTE.map((c, i) => {
           const over = inventory && counts[i] > inventory.limits[i]
           return (
-            <tr key={c.id} className={over ? 'over' : undefined}>
-              <td>
-                <span className="swatch" style={{ background: c.hex, color: c.ink }}>
-                  {colorSymbol(i)}
+            <TableRow key={c.id} className={cn(over && 'bg-destructive/10 hover:bg-destructive/15')}>
+              <TableCell>
+                <span className="flex items-center gap-2">
+                  <Swatch index={i} symbol={colorSymbol(i)} />
+                  {colorName(i)}
                 </span>
-                {colorName(i)}
-              </td>
-              <td className="num">{counts[i]}</td>
+              </TableCell>
+              <TableCell className={cn('text-right tabular-nums', over && 'font-semibold text-destructive')}>
+                {counts[i]}
+              </TableCell>
               {inventory && (
-                <td className="num">
+                <TableCell className="text-right tabular-nums">
                   {onInventoryChange ? (
-                    <input
+                    <Input
                       type="number"
                       min={0}
                       max={9999}
+                      className="ml-auto h-7 w-20 text-right tabular-nums"
                       value={inventory.limits[i]}
                       onChange={(e) => {
                         const limits = [...inventory.limits]
@@ -48,17 +55,21 @@ export function PartsList({ counts, inventory, onInventoryChange }: Props) {
                   ) : (
                     inventory.limits[i]
                   )}
-                </td>
+                </TableCell>
               )}
-            </tr>
+            </TableRow>
           )
         })}
-        <tr className="total">
-          <td>{t('parts.total')}</td>
-          <td className="num">{counts.reduce((s, c) => s + c, 0)}</td>
-          {inventory && <td className="num">{inventory.limits.reduce((s, c) => s + c, 0)}</td>}
-        </tr>
-      </tbody>
-    </table>
+      </TableBody>
+      <TableFooter>
+        <TableRow>
+          <TableCell>{t('parts.total')}</TableCell>
+          <TableCell className="text-right tabular-nums">{counts.reduce((s, c) => s + c, 0)}</TableCell>
+          {inventory && (
+            <TableCell className="text-right tabular-nums">{inventory.limits.reduce((s, c) => s + c, 0)}</TableCell>
+          )}
+        </TableRow>
+      </TableFooter>
+    </Table>
   )
 }

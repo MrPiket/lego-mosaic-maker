@@ -41,14 +41,27 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       locale: LOCALES[lang],
       colorName,
       colorSymbol,
-      confirmShortage: (counts, inventory, action) => {
+      shortageDialog: (counts, inventory, action) => {
         const missing = shortages(counts, inventory)
-        if (!missing.length) return true
-        const lines = missing.map((s) =>
-          t('confirm.shortageLine', { color: colorName(s.color), missing: s.missing, used: s.used, available: s.available }),
-        )
-        const question = t(action === 'save' ? 'confirm.saveAnyway' : 'confirm.printAnyway')
-        return confirm(`${t('confirm.shortage')}\n\n${lines.join('\n')}\n\n${question}`)
+        if (!missing.length) return null
+        return {
+          title: t('confirm.shortage'),
+          description: (
+            <>
+              <ul className="my-2 space-y-1.5">
+                {missing.map((s) => (
+                  <li key={s.color} className="flex items-center gap-2">
+                    <span className="size-3 rounded-sm ring-1 ring-foreground/20" style={{ background: PALETTE[s.color].hex }} />
+                    {t('confirm.shortageLine', { color: colorName(s.color), missing: s.missing, used: s.used, available: s.available })}
+                  </li>
+                ))}
+              </ul>
+              <p>{t(action === 'save' ? 'confirm.saveAnyway' : 'confirm.printAnyway')}</p>
+            </>
+          ),
+          confirm: t(action === 'save' ? 'confirm.save' : 'confirm.print'),
+          cancel: t('confirm.cancel'),
+        }
       },
     }
   }, [lang, setLang])
