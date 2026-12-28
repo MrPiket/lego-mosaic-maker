@@ -37,6 +37,7 @@
 | 🧑‍🎨 **Portraits that look like the person** | Tone is measured on the face skin, so hair, beard and dark clothes fall to black while the face gets the full grey range. |
 | ✂️ **Automatic background removal** | MediaPipe segments the person in the browser and replaces the background with a solid colour (yellow by default), framing the face automatically. |
 | 🧱 **Respects your inventory** | Never uses more than the 900 plates per colour that come in the set (editable), and warns you before saving or printing something you can't build. |
+| 🎨 **Patterned backgrounds** | Diagonal stripes, zigzag or rays in two colours behind the person, or a solid colour. |
 | 🎛️ **Variants and fine control** | Eight looks rendered side by side to pick at a glance, plus sliders for tone, local contrast, sharpness, dithering and how yellow is used. |
 | 📋 **Step-by-step instructions** | Nine 16×16 sections, 1–16 rows per step, on screen or printed to PDF with a cover page, full map and parts list. |
 | 💾 **Saved designs** | Save, rename, reopen and delete designs. They live on the server, so every device on your network sees them. |
