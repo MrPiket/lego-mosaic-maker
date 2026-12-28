@@ -55,6 +55,14 @@ function Hint({ text }: { text: string }) {
 export function SettingsPanel({ settings, maskState, onChange }: Props) {
   const { t, colorName } = useI18n()
   const set = <K extends keyof MosaicSettings>(key: K, value: MosaicSettings[K]) => onChange({ ...settings, [key]: value })
+  // A pattern in the background's own colour is invisible: taking the pattern colour
+  // for the background swaps the two instead.
+  const setBackground = (background: MosaicSettings['background']) => {
+    if (background !== settings.patternColor) return set('background', background)
+    const previous = settings.background
+    const patternColor = previous !== 'none' ? previous : background === 'black' ? 'yellow' : 'black'
+    onChange({ ...settings, background, patternColor })
+  }
 
   const slider = (key: NumericKey, label: MessageKey, min: number, max: number, step: number, hint?: MessageKey) => (
     <div className="flex flex-col gap-2.5" onDoubleClick={() => set(key, DEFAULT_SETTINGS[key])}>
@@ -81,7 +89,7 @@ export function SettingsPanel({ settings, maskState, onChange }: Props) {
       <Section title={t('settings.background')}>
         <div className="flex flex-col gap-2">
           <Label>{t('settings.backgroundColor')}</Label>
-          <Select value={settings.background} onValueChange={(v) => set('background', v as MosaicSettings['background'])}>
+          <Select value={settings.background} onValueChange={(v) => setBackground(v as MosaicSettings['background'])}>
             <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -127,12 +135,14 @@ export function SettingsPanel({ settings, maskState, onChange }: Props) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {PALETTE.map((c, i) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        <Swatch index={i} className="size-4 rounded-sm" />
-                        {colorName(i)}
-                      </SelectItem>
-                    ))}
+                    {PALETTE.map((c, i) =>
+                      c.id === settings.background ? null : (
+                        <SelectItem key={c.id} value={c.id}>
+                          <Swatch index={i} className="size-4 rounded-sm" />
+                          {colorName(i)}
+                        </SelectItem>
+                      ),
+                    )}
                   </SelectContent>
                 </Select>
               </div>
