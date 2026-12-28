@@ -59,8 +59,9 @@ Breaking one of these breaks saved designs or the build:
   designs are opened as `{ ...DEFAULT_SETTINGS, ...trial.settings }`.
 - **Client and server must agree.** Anything the client saves has to pass `pickTrialFields` in `server/index.mjs`
   (field list, regexes, array lengths). Change both together.
-- **The inventory is a hard limit** in the set mode: the quantizer and auto-framing must never plan more plates of a
-  colour than the inventory has, and save/print warn when a design cannot be built.
+- **The inventory is a limit, not a hint.** Whenever the enabled colours can cover the grid, the quantizer and
+  auto-framing keep every colour within its plate count. When they cannot, the quantizer keeps the result that goes
+  over the least and the UI warns, on the mosaic and again before saving or printing. That fallback is intended.
 - **i18n parity.** Every key added to `en` in `src/i18n/messages.ts` must also be in `es` (the type enforces it), with
   natural Spanish. UI English uses US spelling ("color"); code comments and the README use British ("colour").
 - **Offline and private.** No new runtime requests to other origins, no tracking, CSP stays as strict as it is.
