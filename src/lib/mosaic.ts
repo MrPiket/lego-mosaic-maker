@@ -10,6 +10,11 @@ import { PALETTE, YELLOW_INDEX, type ColorId, type Inventory } from './palette.t
  */
 export type YellowMode = 'tone' | 'color' | 'off'
 
+/** Background fill behind the person: one colour, or two in a pattern like the official app's. */
+export type BackgroundPattern = 'solid' | 'stripes' | 'zigzag' | 'rays'
+
+export const BACKGROUND_PATTERNS: BackgroundPattern[] = ['solid', 'stripes', 'zigzag', 'rays']
+
 export interface MosaicSettings {
   autoLevels: boolean
   /** -50..50 */
@@ -35,6 +40,9 @@ export interface MosaicSettings {
   saturation: number
   /** Solid colour behind the person (needs the person mask), or keep the photo's background. */
   background: ColorId | 'none'
+  backgroundPattern: BackgroundPattern
+  /** Second colour of a background pattern. */
+  patternColor: ColorId
   /** 0.2..0.8, share of a cell that must be person to count as subject */
   maskThreshold: number
 }
@@ -59,6 +67,8 @@ export const DEFAULT_SETTINGS: MosaicSettings = {
   yellowAmount: 0.3,
   saturation: 1.5,
   background: 'yellow',
+  backgroundPattern: 'solid',
+  patternColor: 'black',
   maskThreshold: 0.5,
 }
 
@@ -90,9 +100,16 @@ export const PRESETS: Preset[] = [
   { id: 'yellow-color', settings: { yellowMode: 'color', saturation: 2, dither: 'atkinson', ditherStrength: 0.6, cleanup: 0 } },
 ]
 
-/** Preset look on top of the defaults; the background choice is kept from `base`. */
+/** Preset look on top of the defaults; the background choices are kept from `base`. */
 export function withPreset(preset: Preset, base: MosaicSettings = DEFAULT_SETTINGS): MosaicSettings {
-  return { ...DEFAULT_SETTINGS, ...preset.settings, background: base.background, maskThreshold: base.maskThreshold }
+  return {
+    ...DEFAULT_SETTINGS,
+    ...preset.settings,
+    background: base.background,
+    backgroundPattern: base.backgroundPattern,
+    patternColor: base.patternColor,
+    maskThreshold: base.maskThreshold,
+  }
 }
 
 function enabledColors(settings: MosaicSettings, inventory: Inventory): boolean[] {
@@ -102,14 +119,53 @@ function enabledColors(settings: MosaicSettings, inventory: Inventory): boolean[
 /** Squared-L* cost that keeps yellow out at yellowAmount = 0 in 'tone' mode. */
 const YELLOW_MAX_COST = 600
 
+/** Band width and repeat of the stripes and zigzag, in studs. */
+const BAND = 3
+const PERIOD = 12
+const RAYS = 16
+
+/** Whether cell (x, y) gets the pattern colour; (cx, cy) is where rays start from. */
+function inPattern(pattern: BackgroundPattern, x: number, y: number, cx: number, cy: number): boolean {
+  switch (pattern) {
+    case 'solid':
+      return false
+    case 'stripes':
+      return (x + y) % PERIOD < BAND
+    case 'zigzag':
+      return (y + Math.abs((x % (PERIOD + PERIOD / 3)) - (PERIOD * 2) / 3)) % PERIOD < BAND
+    case 'rays': {
+      const angle = Math.atan2(y + 0.5 - cy, x + 0.5 - cx) + Math.PI
+      return Math.floor((angle / (2 * Math.PI)) * RAYS) % 2 === 0
+    }
+  }
+}
+
+/** Centre of the face (or the person) in cells, so rays come out from behind the head. */
+function subjectCentre(src: LabImage): [number, number] {
+  const weights = src.face?.some((v) => v >= 0.5) ? src.face : src.mask
+  let sx = 0
+  let sy = 0
+  let total = 0
+  if (weights) {
+    for (let i = 0; i < weights.length; i++) {
+      sx += (i % src.size) * weights[i]
+      sy += Math.floor(i / src.size) * weights[i]
+      total += weights[i]
+    }
+  }
+  return total > 0 ? [sx / total + 0.5, sy / total + 0.5] : [src.size / 2, src.size / 2]
+}
+
 /**
- * Background cells forced to the background colour, or undefined when there is no
- * mask or no background colour. Thresholds the mask, then a majority pass removes
- * single-cell holes and islands along the outline.
+ * Background cells forced to the background colour (or pattern), or undefined when
+ * there is no mask or no background colour. Thresholds the mask, then a majority pass
+ * removes single-cell holes and islands along the outline.
  */
 export function backgroundCells(src: LabImage, settings: MosaicSettings): Int8Array | undefined {
   if (!src.mask || settings.background === 'none') return undefined
   const color = PALETTE.findIndex((c) => c.id === settings.background)
+  const second = PALETTE.findIndex((c) => c.id === settings.patternColor)
+  const [cx, cy] = subjectCentre(src)
   const { size, mask } = src
   const subject = Array.from(mask, (m) => m >= settings.maskThreshold)
   const fixed = new Int8Array(size * size)
@@ -129,7 +185,7 @@ export function backgroundCells(src: LabImage, settings: MosaicSettings): Int8Ar
         }
       }
       const isSubject = same <= 1 && total >= 5 ? !subject[i] : subject[i]
-      fixed[i] = isSubject ? -1 : color
+      fixed[i] = isSubject ? -1 : inPattern(settings.backgroundPattern, x, y, cx, cy) ? second : color
     }
   }
   return fixed

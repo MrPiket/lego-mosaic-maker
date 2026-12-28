@@ -87,7 +87,7 @@ export function faceCrop(mask: HTMLCanvasElement, img: HTMLImageElement): Crop |
   return clampCrop(img.naturalWidth, img.naturalHeight, { cx: cx / img.naturalWidth, cy: cy / img.naturalHeight, zoom })
 }
 
-/** Zoom in on `crop` until the solid background fits in the plates available for its colour. */
+/** Zoom in on `crop` until the background fits in the plates available for its colours. */
 export function fitBackground(
   img: HTMLImageElement,
   mask: HTMLCanvasElement,
@@ -100,8 +100,9 @@ export function fitBackground(
   let current = crop
   for (let k = 0; k < 20; k++) {
     const fixed = backgroundCells(cropToLab(img, current, mask), settings)
-    const used = fixed ? fixed.reduce((n, c) => n + (c === color ? 1 : 0), 0) : 0
-    if (used <= inventory.limits[color] || current.zoom >= 8) break
+    const used = new Array<number>(inventory.limits.length).fill(0)
+    if (fixed) for (const c of fixed) if (c >= 0) used[c]++
+    if (used.every((n, c) => n <= inventory.limits[c]) || current.zoom >= 8) break
     current = clampCrop(img.naturalWidth, img.naturalHeight, { ...current, zoom: current.zoom * 1.06 })
   }
   return current

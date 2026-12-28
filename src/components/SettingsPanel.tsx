@@ -9,7 +9,13 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useI18n } from '../i18n/context.ts'
 import type { MessageKey } from '../i18n/messages.ts'
-import { DEFAULT_SETTINGS, type MosaicSettings, type YellowMode } from '../lib/mosaic.ts'
+import {
+  BACKGROUND_PATTERNS,
+  DEFAULT_SETTINGS,
+  type BackgroundPattern,
+  type MosaicSettings,
+  type YellowMode,
+} from '../lib/mosaic.ts'
 import { PALETTE } from '../lib/palette.ts'
 import { DITHER_METHODS, type DitherMethod } from '../lib/quantize.ts'
 import { Swatch } from './Swatch.tsx'
@@ -92,6 +98,45 @@ export function SettingsPanel({ settings, maskState, onChange }: Props) {
         </div>
         {settings.background !== 'none' && (
           <>
+            <div className="flex flex-col gap-2">
+              <Label>{t('settings.pattern')}</Label>
+              <Select
+                value={settings.backgroundPattern}
+                onValueChange={(v) => set('backgroundPattern', v as BackgroundPattern)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BACKGROUND_PATTERNS.map((pattern) => (
+                    <SelectItem key={pattern} value={pattern}>
+                      {t(`pattern.${pattern}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {settings.backgroundPattern !== 'solid' && (
+              <div className="flex flex-col gap-2">
+                <Label>{t('settings.patternColor')}</Label>
+                <Select
+                  value={settings.patternColor}
+                  onValueChange={(v) => set('patternColor', v as MosaicSettings['patternColor'])}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PALETTE.map((c, i) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        <Swatch index={i} className="size-4 rounded-sm" />
+                        {colorName(i)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             {slider('maskThreshold', 'settings.maskThreshold', 0.2, 0.8, 0.01, 'settings.maskThresholdHint')}
             {maskState === 'pending' && (
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
